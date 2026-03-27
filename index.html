@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prometeon Gestão Estruturada 20.4.2</title>
+<script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore-compat.js"></script>
+<style>
+:root{--bg:#eef0f3;--panel:#ffffff;--panel2:#f6f7f9;--line:#d8dce4;--text:#1f2b3a;--muted:#66768a;--blue:#5b89b4;--navy:#2e356b;--green:#2d9f5c;--yellow:#d89b16;--red:#b44d4d;--shadow:0 10px 28px rgba(24,37,69,.10)}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#eef0f3,#e5e8ee);color:var(--text);font-family:Arial,sans-serif}
+.wrap{max-width:1500px;margin:auto;padding:18px}.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:16px;box-shadow:var(--shadow)}
+.grid{display:grid;gap:12px}.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}.g5{grid-template-columns:repeat(5,1fr)}
+@media(max-width:1100px){.g2,.g3,.g4,.g5{grid-template-columns:1fr}}
+input,select,textarea,button{font:inherit}input,select,textarea{width:100%;padding:12px;border-radius:14px;border:1px solid var(--line);background:#fff;color:var(--text)}textarea{min-height:90px}
+button{padding:11px 15px;border-radius:14px;border:1px solid transparent;background:var(--navy);color:#fff;cursor:pointer}button.primary{background:var(--navy)}button.success{background:var(--green)}button.warn{background:var(--blue)}button.danger{background:var(--red)}button.ghost{background:#fff;color:var(--navy);border-color:var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.between{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.hidden{display:none!important}.small{font-size:12px;color:var(--muted)}.item{background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:12px;margin-top:10px}
+.tabs{display:grid;grid-template-columns:1fr;gap:10px;margin-bottom:12px}.tab{padding:0;border-radius:16px;border:1px solid var(--line);background:#112c48;cursor:pointer;text-align:left;overflow:hidden}.tab.active{background:#265d95}.tabhead{padding:16px}.tab strong{display:block;font-size:18px;margin-bottom:4px}.tab small{display:block;color:#c9d8e6;line-height:1.35}.tabpanel{display:none;padding:14px;border-top:1px solid rgba(255,255,255,.08);background:rgba(0,0,0,.08)}.tab.active .tabpanel{display:block}
+.pill{display:inline-block;padding:5px 9px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:11px;color:var(--navy)}
+.kpi{padding:14px;border-radius:16px;background:linear-gradient(180deg,#fff,#f7f8fb);border:1px solid var(--line);text-align:left;width:100%}.kpi strong{display:block;font-size:24px;color:var(--navy)}
+.error{padding:10px;border-radius:12px;background:#341515;border:1px solid #6b2d2d;color:#ffd3d3;margin-top:8px}.ok{padding:10px;border-radius:12px;background:#123120;border:1px solid #2d6b3f;color:#c8f7d6;margin-top:8px}
+.bar{height:10px;border-radius:999px;background:#071019;border:1px solid var(--line);overflow:hidden}.fill-hours{height:100%;background:var(--blue)}.fill-effort{height:100%;background:var(--yellow)}.scale{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
+#loading{position:fixed;inset:0;background:rgba(3,10,20,.94);display:flex;align-items:center;justify-content:center;z-index:9999;font-size:18px}
+.status-aberta{background:#173a5e}.status-em_atendimento{background:#6d4f14}.status-concluida{background:#184b2c}.status-aguardando_material{background:#4b3410}.status-aguardando_parada{background:#4d1a1a}.status-nao_concluida{background:#5b2330}
+.m-nao_definido{background:#4c3a12}.m-sem_material{background:#173a5e}.m-material_separado{background:#184b2c}.m-aguardando_material{background:#4d1a1a}
+.e-leve{background:#173a5e}.e-medio{background:#6d4f14}.e-pesado{background:#4d1a1a}.e-revisao{background:#184b2c}
+.weekcol{min-height:240px}
+</style>
+</head>
+<body>
+<div id="loading">Carregando sistema…</div>
+<div class="wrap">
+  <div class="card" style="background:linear-gradient(135deg,#2e356b,#5b89b4);color:#fff;border:none"><div class="between"><div><div style="font-size:13px;opacity:.9;margin-bottom:6px">PROMETEON</div><h1 style="margin:0 0 8px 0;color:#fff">Prometeon Gestão Estruturada 20.4.2</h1><div style="font-size:14px;opacity:.92;max-width:920px">Pacote revisado e consolidado. Visual Prometeon, dashboard filtrável, máquinas por setor e área, programação semanal, histórico reforçado e CSV de materiais.</div></div><div id="topbar" class="row hidden"><span id="userTag" class="pill"></span><button id="btnLogout" class="danger">Sair</button></div>
+  </div></div>
+
+  <div id="fatalCard" class="card hidden"><h3>Diagnóstico</h3><div id="fatalMsg" class="error"></div></div>
+
+  <div id="setupCard" class="card hidden">
+    <h3>Configuração do Firebase</h3>
+    <div class="small">Cole o objeto firebaseConfig do app web.</div>
+    <textarea id="firebaseConfigInput" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","storageBucket":"...","messagingSenderId":"...","appId":"..."}'></textarea>
+    <div class="row"><button id="btnSaveConfig" class="primary">Salvar configuração</button><button id="btnUseSample" class="ghost">Usar exemplo</button><button id="btnClearConfig" class="danger">Limpar configuração</button></div>
+    <div id="setupMsg" class="small"></div>
+  </div>
+
+  <div id="authCard" class="card hidden">
+    <div class="row"><button id="authTabLogin" class="primary">Entrar</button><button id="authTabBootstrap" class="ghost">Primeiro acesso</button><button id="authTabSetup" class="ghost">Configuração Firebase</button></div>
+    <div id="loginBox">
+      <h3>Acesso</h3>
+      <div class="grid g2"><div><label>Email</label><input id="authEmail" type="email"></div><div><label>Senha</label><input id="authPass" type="password"></div></div>
+      <div class="row" style="margin-top:8px"><button id="btnLogin" class="primary">Entrar</button><button id="btnResetPassword" class="ghost">Resetar senha</button></div>
+      <div id="authMsg" class="small"></div>
+    </div>
+    <div id="bootstrapBox" class="hidden">
+      <h3>Primeiro acesso</h3>
+      <div class="grid g3"><div><label>Nome</label><input id="bootName"></div><div><label>Email</label><input id="bootEmail" type="email"></div><div><label>Senha</label><input id="bootPass" type="password"></div></div>
+      <div class="row" style="margin-top:8px"><button id="btnBootstrap" class="primary">Criar gestor global inicial</button></div>
+      <div id="bootMsg" class="small"></div>
+    </div>
+  </div>
+
+  <div id="app" class="hidden">
+</div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="dashboard"><div class="tabhead"><strong>Dashboard</strong><small>Visão geral dos indicadores, alertas e situação atual das pendências.</small></div><div class="tabpanel" id="panel-dashboard"></div></button>
+      <button class="tab" data-tab="semana"><div class="tabhead"><strong>Programação da semana</strong><small>Gera, revisa e publica a programação semanal da equipe.</small></div><div class="tabpanel" id="panel-semana"></div></button>
+      <button class="tab" data-tab="meudia"><div class="tabhead"><strong>Meu dia</strong><small>Mostra somente a programação publicada do dia para o usuário logado.</small></div><div class="tabpanel" id="panel-meudia"></div></button>
+      <button class="tab" data-tab="pendencias"><div class="tabhead"><strong>Pendências</strong><small>Cadastro, consulta, status, materiais e acompanhamento das atividades.</small></div><div class="tabpanel" id="panel-pendencias"></div></button>
+      <button class="tab" data-tab="materiais"><div class="tabhead"><strong>Materiais</strong><small>Cadastro e importação CSV de materiais. Apenas gestores podem alterar.</small></div><div class="tabpanel" id="panel-materiais"></div></button>
+      <button class="tab" data-tab="usuarios"><div class="tabhead"><strong>Usuários</strong><small>Criação e visualização de perfis, funções e responsáveis da operação.</small></div><div class="tabpanel" id="panel-usuarios"></div></button>
+      <button class="tab" data-tab="estrutura"><div class="tabhead"><strong>Estrutura</strong><small>Configuração de setores, áreas e base inicial do sistema.</small></div><div class="tabpanel" id="panel-estrutura"></div></button>
+      <button class="tab" data-tab="historico"><div class="tabhead"><strong>Histórico</strong><small>Registro das mudanças principais para rastreabilidade e conferência.</small></div><div class="tabpanel" id="panel-historico"></div></button>
+    </div>
+
+    <div id="tab-dashboard" style="display:none"><div class="card"><h3>Indicadores</h3><div id="kpis" class="grid g4"></div><div id="alerts"></div></div></div>
+
+    <div id="tab-semana" style="display:none" class="hidden">
+      <div class="card" id="weekAdminBox">
+        <div class="between"><div><h3>Programação da semana</h3><div class="small">Revisão automática 2x por semana por manutentor, com preferência para início da semana.</div></div><div class="row"><button id="btnPublishDay" class="warn">Publicar dia</button><button id="btnSendDayWA" class="warn">WhatsApp dia</button><button id="btnSendWeekWA" class="warn">WhatsApp semana</button></div></div>
+        <div class="grid g4"><div><label>Setor</label><select id="weekSetor"></select></div><div><label>Área</label><select id="weekArea"></select></div><div><label>Segunda-feira</label><input id="weekStart" type="date"></div><div><label>&nbsp;</label><button id="btnProgramWeek" class="primary">Programar semana</button></div></div>
+        <div class="grid g3"><div><label>Dia para publicar</label><select id="publishDay"></select></div><div><label>&nbsp;</label><button id="btnLoadWeek" class="ghost">Carregar semana</button></div><div><label>&nbsp;</label><button id="btnRescheduleReviews" class="ghost">Recalcular revisões</button></div></div>
+      </div>
+      <div class="card"><h3>Resumo da semana</h3><div id="weekSummary"></div></div>
+      <div class="card"><h3>Calendário semanal</h3><div id="weekBoard" class="grid g5"></div></div>
+    </div>
+
+    <div id="tab-meudia" style="display:none" class="hidden">
+      <div class="card">
+        <div class="between"><div><h3>Minha programação do dia</h3><div class="small">O manutentor vê apenas a programação publicada do próprio dia.</div></div><div class="row"><input id="myDayDate" type="date"><button id="btnLoadMyDay" class="ghost">Carregar dia</button><button id="btnSendMyDayWA" class="warn">WhatsApp meu dia</button></div></div>
+        <div id="myDayHeader"></div><div id="myDayList"></div>
+      </div>
+    </div>
+
+    <div id="tab-pendencias" style="display:none" class="hidden">
+      <div class="card">
+        <h3>Nova pendência</h3>
+        <div class="grid g4"><div><label>Título</label><input id="taskTitle"></div><div><label>Setor</label><select id="taskSetor"></select></div><div><label>Área</label><select id="taskArea"></select></div><div><label>Máquina</label><select id="taskMachine"></select></div></div>
+        <div class="grid g4"><div><label>Criticidade</label><select id="taskCriticality"><option value="alta">Alta</option><option value="media">Média</option><option value="baixa">Baixa</option></select></div><div><label>Status</label><select id="taskStatus"><option value="aberta">Aberta</option><option value="em_atendimento">Em atendimento</option><option value="concluida">Concluída</option><option value="aguardando_material">Aguardando material</option><option value="aguardando_parada">Aguardando parada</option><option value="nao_concluida">Não concluída</option></select></div><div><label>Status do material</label><select id="taskMaterialStatus"><option value="nao_definido">Não definido</option><option value="sem_material">Sem material</option><option value="material_separado">Material separado</option><option value="aguardando_material">Aguardando material</option></select></div><div><label>Esforço</label><select id="taskEffort"><option value="leve">Leve</option><option value="medio">Médio</option><option value="pesado">Pesado</option></select></div></div>
+        <div class="grid g4"><div><label>Horas preparação</label><input id="taskPrepHours" type="number" step="0.5" value="0"></div><div><label>Horas execução</label><input id="taskExecHours" type="number" step="0.5" value="1"></div><div><label>Qtd manutentores</label><input id="taskTechsRequired" type="number" step="1" min="1" value="1"></div><div><label>&nbsp;</label><button id="btnSaveTask" class="primary">Salvar pendência</button></div></div>
+        <label>Observação</label><textarea id="taskNote"></textarea>
+        <div class="card" style="margin-top:12px"><h4>Materiais da pendência</h4><div class="grid g4"><div><label>Material</label><select id="taskMaterialSelect"></select></div><div><label>Quantidade</label><input id="taskMaterialQty" type="number" step="0.01" value="1"></div><div><label>&nbsp;</label><button id="btnAddTaskMaterial" class="success">Adicionar material</button></div><div><label>&nbsp;</label><button id="btnClearTaskMaterials" class="ghost">Limpar materiais</button></div></div><div id="taskMaterialDraftList"></div></div>
+      </div>
+      <div class="card"><h3>Lista de pendências</h3><div id="taskList"></div></div>
+    </div>
+
+    <div id="tab-materiais" style="display:none" class="hidden">
+      <div id="materialsAdminBox" class="card"><h3>Cadastro de materiais</h3><div class="small">Somente gestores podem cadastrar e importar materiais.</div><div class="grid g4"><div><label>Nome</label><input id="materialName"></div><div><label>Categoria</label><input id="materialCategory"></div><div><label>Unidade</label><input id="materialUnit" value="un"></div><div><label>&nbsp;</label><button id="btnSaveMaterial" class="primary">Salvar material</button></div></div></div>
+      <div id="materialsCsvBox" class="card"><div class="between"><div><h3>Importação CSV de materiais</h3><div class="small">Cabeçalhos: nome, categoria, unidade</div></div><div class="row"><button id="btnDownloadMaterialCsvModel" class="ghost">Baixar modelo CSV</button></div></div><div class="grid g3"><div><label>Arquivo CSV</label><input id="materialsCsvFile" type="file" accept=".csv,text/csv"></div><div><label>&nbsp;</label><button id="btnPreviewMaterialCsv" class="warn">Pré-visualizar CSV</button></div><div><label>&nbsp;</label><button id="btnImportMaterialCsv" class="primary">Importar CSV</button></div></div><div id="materialsCsvMsg" class="small"></div><div id="materialsCsvPreview"></div></div>
+      <div class="card"><h3>Lista de materiais</h3><div id="materialsList"></div></div>
+    </div>
+
+    <div id="tab-usuarios" style="display:none" class="hidden"><div class="card"><h3>Usuários</h3><div id="userCreateBox"><div class="grid g4"><div><label>Nome</label><input id="newUserName"></div><div><label>Email</label><input id="newUserEmail" type="email"></div><div><label>Senha</label><input id="newUserPass" type="password"></div><div><label>Perfil</label><select id="newUserRole"><option value="manutentor">Manutentor</option><option value="gestor_area">Gestor área</option><option value="gestor_global">Gestor global</option></select></div></div><div class="grid g2"><div><label>Setor principal</label><select id="newUserSetor"></select></div><div><label>Área principal</label><select id="newUserArea"></select></div></div><div class="row" style="margin-top:8px"><button id="btnCreateUser" class="primary">Criar usuário</button></div><div id="createUserMsg" class="small"></div></div><div id="userList"></div></div></div>
+
+    <div id="tab-estrutura" style="display:none" class="hidden"><div class="card"><h3>Estrutura</h3><div class="grid g3"><div><label>Novo setor</label><input id="newSetorNome"><div class="row" style="margin-top:8px"><button id="btnSaveSetor">Salvar setor</button></div></div><div><label>Setor da área</label><select id="newAreaSetor"></select><label>Nova área</label><input id="newAreaNome"><div class="row" style="margin-top:8px"><button id="btnSaveArea">Salvar área</button></div></div><div><label>Carga inicial</label><div class="small">Cria UPA, UPGR e áreas base.</div><div class="row" style="margin-top:8px"><button id="btnSeedBase" class="warn">Inserir base inicial</button></div></div></div></div></div>
+
+    <div id="tab-historico" style="display:none" class="hidden"><div class="card"><h3>Histórico</h3><div id="historyList"></div></div></div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = "prometeon_firebase_config_v203";
+let auth=null, db=null, secondaryAuth=null, firebaseReady=false, dataBound=false;
+const $ = id => document.getElementById(id);
+const state = {user:null,profile:null,setores:[],areas:[],materiais:[],tasks:[],users:[],history:[],weekPlans:[],taskMaterialsDraft:[],materialCsvPreview:[],currentWeekPlan:null,currentMyDay:null};
+
+function hideLoading(){ $("loading").style.display="none"; }
+function esc(s){ return String(s||"").replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function setMsg(id,msg,ok=false){ const el=$(id); if(!el) return; el.textContent=msg; el.style.color=ok?"#9ff0b1":"#ffb2b2"; }
+function showFatal(msg){ $("fatalCard").classList.remove("hidden"); $("fatalMsg").textContent=msg; hideLoading(); }
+function showSetup(){ $("setupCard").classList.remove("hidden"); $("authCard").classList.add("hidden"); $("app").classList.add("hidden"); $("topbar").classList.add("hidden"); hideLoading(); }
+function showAuth(login=true){ $("setupCard").classList.add("hidden"); $("authCard").classList.remove("hidden"); $("app").classList.add("hidden"); $("topbar").classList.add("hidden"); $("loginBox").classList.toggle("hidden",!login); $("bootstrapBox").classList.toggle("hidden",login); hideLoading(); }
+function showApp(){ $("setupCard").classList.add("hidden"); $("authCard").classList.add("hidden"); $("app").classList.remove("hidden"); $("topbar").classList.remove("hidden"); hideLoading(); }
+function saveConfig(obj){ localStorage.setItem(STORAGE_KEY, JSON.stringify(obj)); }
+function getConfig(){ try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||"null");}catch{return null;} }
+function clearConfig(){ localStorage.removeItem(STORAGE_KEY); }
+function must(v,msg){ if(!v) throw new Error(msg); return v; }
+function toNum(v){ const n=Number(v); return Number.isFinite(n)?n:0; }
+function sortByNome(arr){ return arr.slice().sort((a,b)=>String(a.nome||a.name||"").localeCompare(String(b.nome||b.name||""),"pt-BR")); }
+function fill(el,arr,placeholder,labelField="nome"){ if(!el) return; el.innerHTML="<option value=''>"+placeholder+"</option>"+arr.map(x=>"<option value='"+x.id+"'>"+esc(x[labelField]||x.nome||x.name)+"</option>").join(""); }
+function wa(text){ window.open("https://wa.me/?text="+encodeURIComponent(text),"_blank"); }
+function isGlobal(){ return state.profile?.role==="gestor_global"; }
+function isAreaManager(){ return state.profile?.role==="gestor_area"; }
+function anyGestor(){ return isGlobal()||isAreaManager(); }
+function effortLabel(v){ return ({leve:"Leve",medio:"Médio",pesado:"Pesado",revisao:"Revisão"})[v]||v||"-"; }
+function effortValue(v){ return ({revisao:0,leve:1,medio:2,pesado:3})[v] ?? 0; }
+function statusLabel(v){ return ({aberta:"Aberta",em_atendimento:"Em atendimento",concluida:"Concluída",aguardando_material:"Aguardando material",aguardando_parada:"Aguardando parada",nao_concluida:"Não concluída"})[v]||v||"-"; }
+function materialStatusLabel(v){ return ({nao_definido:"Não definido",sem_material:"Sem material",material_separado:"Material separado",aguardando_material:"Aguardando material"})[v]||v||"-"; }
+function mondayOf(dateStr){ const d=new Date(dateStr+"T12:00:00"); const day=d.getDay(); const diff=day===0?-6:1-day; d.setDate(d.getDate()+diff); return d.toISOString().slice(0,10); }
+function addDays(dateStr,n){ const d=new Date(dateStr+"T12:00:00"); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); }
+function weekdayName(dateStr){ return ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"][new Date(dateStr+"T12:00:00").getDay()]; }
+function weekDates(monday){ return [0,1,2,3,4].map(i=>addDays(monday,i)); }
+function uniqueBy(arr, fn){ const seen=new Set(), out=[]; for(const item of arr){ const k=fn(item); if(seen.has(k)) continue; seen.add(k); out.push(item);} return out; }
+function taskPriorityValue(task){ const crit={alta:300,media:200,baixa:100}[task.criticidade||"baixa"]||100; const mat={material_separado:30,sem_material:25,nao_definido:15,aguardando_material:-999}[task.materialStatus||"nao_definido"]||0; const eff={pesado:30,medio:20,leve:10}[task.esforco||"leve"]||0; return crit+mat+eff; }
+
+window.addEventListener("error", e=>showFatal("Erro JavaScript: "+e.message));
+window.addEventListener("unhandledrejection", e=>showFatal("Promise rejeitada: "+(e.reason?.message||e.reason||"erro desconhecido")));
+
+document.querySelectorAll(".tab").forEach(btn=>btn.addEventListener("click",(e)=>{
+  const isInsidePanel = e.target.closest(".tabpanel");
+  if(isInsidePanel) return;
+  applyTab(btn.dataset.tab);
+}));
+function applyTab(tab){
+  document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+  const btn=document.querySelector(".tab[data-tab='"+tab+"']");
+  if(btn) btn.classList.add("active");
+}
+
+$("authTabLogin").onclick=()=>showAuth(true); $("authTabBootstrap").onclick=()=>showAuth(false); $("authTabSetup").onclick=()=>showSetup();
+$("btnUseSample").onclick=()=>{$("firebaseConfigInput").value=JSON.stringify({apiKey:"COLE_AQUI",authDomain:"SEU_PROJETO.firebaseapp.com",projectId:"SEU_PROJECT_ID",storageBucket:"SEU_PROJETO.firebasestorage.app",messagingSenderId:"SEU_SENDER_ID",appId:"SEU_APP_ID"},null,2);};
+$("btnClearConfig").onclick=()=>{clearConfig(); setMsg("setupMsg","Configuração removida.");};
+$("btnSaveConfig").onclick=async()=>{try{const obj=JSON.parse($("firebaseConfigInput").value.trim());["apiKey","authDomain","projectId","storageBucket","messagingSenderId","appId"].forEach(k=>must(obj[k],"Campo ausente: "+k)); saveConfig(obj); setMsg("setupMsg","Configuração salva.",true); await startFirebase();}catch(e){setMsg("setupMsg",e.message||String(e));}};
+$("btnLogin").onclick=async()=>{try{must(firebaseReady,"Firebase não iniciado."); await auth.signInWithEmailAndPassword($("authEmail").value.trim(),$("authPass").value); setMsg("authMsg","Login realizado.",true);}catch(e){setMsg("authMsg",e.message||String(e));}};
+$("btnResetPassword").onclick=async()=>{try{must(firebaseReady,"Firebase não iniciado."); const email=$("authEmail").value.trim(); must(email,"Informe o email."); await auth.sendPasswordResetEmail(email); setMsg("authMsg","Email enviado.",true);}catch(e){setMsg("authMsg",e.message||String(e));}};
+$("btnBootstrap").onclick=async()=>{try{must(firebaseReady,"Firebase não iniciado."); const name=$("bootName").value.trim(), email=$("bootEmail").value.trim(), pass=$("bootPass").value; must(name,"Informe o nome."); must(email,"Informe o email."); must(pass.length>=6,"Senha mínima: 6 caracteres."); const cred=await auth.createUserWithEmailAndPassword(email,pass); await db.collection("users").doc(cred.user.uid).set({uid:cred.user.uid,name,email,role:"gestor_global",setorPrincipalId:"",areaPrincipalId:"",active:true,createdAt: firebase.firestore.FieldValue.serverTimestamp()},{merge:true}); setMsg("bootMsg","Gestor global criado.",true);}catch(e){setMsg("bootMsg",e.message||String(e));}};
+$("btnLogout").onclick=()=>auth.signOut();
+
+async function ensureUserProfile(user){
+  const ref=db.collection("users").doc(user.uid), snap=await ref.get();
+  if(snap.exists){ const data=snap.data()||{}; if(data.active!==true) throw new Error("Usuário desativado no Firestore."); return {id:snap.id,...data}; }
+  const totalUsers=await db.collection("users").limit(1).get();
+  const profile={uid:user.uid,name:user.displayName||user.email?.split("@")[0]||"Usuário",email:user.email||"",role:totalUsers.empty?"gestor_global":"manutentor",setorPrincipalId:"",areaPrincipalId:"",active:true,createdAt: firebase.firestore.FieldValue.serverTimestamp()};
+  await ref.set(profile,{merge:true}); return {id:user.uid,...profile};
+}
+async function logHistory(type,title,extra={}){ await db.collection("history").add({type,title,userUid: state.user.uid,userName: state.profile?.name || state.user.email,createdAt: firebase.firestore.FieldValue.serverTimestamp(),...extra}); }
+
+
+function mountSectionsInline(){
+  ["dashboard","semana","meudia","pendencias","materiais","usuarios","estrutura","historico"].forEach(id=>{
+    const src = document.getElementById("tab-"+id);
+    const dst = document.getElementById("panel-"+id);
+    if(src && dst && !dst.dataset.mounted){
+      while(src.firstChild){ dst.appendChild(src.firstChild); }
+      dst.dataset.mounted = "1";
+    }
+  });
+}
+
+function renderTop(){
+  $("userTag").textContent=`${state.profile?.name||state.user?.email||""} • ${state.profile?.role||""}`;
+  $("scopeInfo").textContent=isGlobal()?"Gestor global: programa semana, publica dia e controla tudo.":isAreaManager()?"Gestor de área: programa semana, publica dia e acompanha.":"Manutentor: vê só sua programação do dia e altera status.";
+  $("userCreateBox").classList.toggle("hidden", !isGlobal());
+  $("materialsAdminBox").classList.toggle("hidden", !anyGestor());
+  $("materialsCsvBox").classList.toggle("hidden", !anyGestor());
+  $("weekAdminBox").classList.toggle("hidden", !anyGestor());
+}
+function renderDashboard(){
+  const total=state.tasks.length, abertas=state.tasks.filter(t=>t.status==="aberta").length, concl=state.tasks.filter(t=>t.status==="concluida").length, agm=state.tasks.filter(t=>t.materialStatus==="aguardando_material").length;
+  $("kpis").innerHTML=`<div class="kpi"><div class="small">Pendências totais</div><strong>${total}</strong></div><div class="kpi"><div class="small">Abertas</div><strong>${abertas}</strong></div><div class="kpi"><div class="small">Concluídas</div><strong>${concl}</strong></div><div class="kpi"><div class="small">Aguardando material</div><strong>${agm}</strong></div>`;
+  const alerts=[]; const undef=state.tasks.filter(t=>t.materialStatus==="nao_definido").length; if(undef>0) alerts.push(`Há ${undef} pendências sem preparo de material definido.`); if(agm>0) alerts.push(`Há ${agm} pendências aguardando material fora da programação.`);
+  $("alerts").innerHTML=alerts.length?alerts.map(a=>`<div class="error">${esc(a)}</div>`).join(""):`<div class="ok">Sem alertas críticos.</div>`;
+}
+function renderTaskMaterialDraft(){ $("taskMaterialDraftList").innerHTML=state.taskMaterialsDraft.map((m,idx)=>`<div class="item"><div class="between"><div><strong>${esc(m.nome)}</strong><div class="small">Quantidade: ${m.quantidade} ${esc(m.unidade||"un")}</div></div><button class="danger" onclick="removeDraftMaterial(${idx})">Remover</button></div></div>`).join("") || `<div class="small">Nenhum material adicionado.</div>`; }
+window.removeDraftMaterial=function(idx){ state.taskMaterialsDraft.splice(idx,1); renderTaskMaterialDraft(); };
+function renderTasks(){ $("taskList").innerHTML=state.tasks.map(t=>`<div class="item"><div class="between"><div><strong>${esc(t.title)}</strong><div class="small">${esc(t.setor||"")} • ${esc(t.area||"")} • ${esc(t.machine||"")}</div><div class="small">Criticidade: ${esc(t.criticidade||"-")} • Esforço: ${esc(effortLabel(t.esforco))} • Técnicos: ${esc(String(t.qtdManutentores||1))}</div><div class="small">Preparação: ${toNum(t.horasPreparacao).toFixed(1)}h • Execução: ${toNum(t.horasExecucao).toFixed(1)}h</div><div class="small">${esc(t.note||"")}</div></div><div class="row"><span class="pill status-${t.status||"aberta"}">${esc(statusLabel(t.status))}</span><span class="pill m-${t.materialStatus||"nao_definido"}">${esc(materialStatusLabel(t.materialStatus))}</span><span class="pill e-${t.esforco||"leve"}">${esc(effortLabel(t.esforco))}</span><button class="warn" onclick="sendTaskWA('${t.id}')">WhatsApp</button></div></div><div class="small" style="margin-top:8px">${(t.materiais||[]).length ? "Materiais: " + t.materiais.map(m=>`${m.nome} (${m.quantidade} ${m.unidade||"un"})`).join(", ") : "Sem materiais cadastrados."}</div><div class="row" style="margin-top:8px"><button onclick="setTaskStatus('${t.id}','aberta')">Aberta</button><button onclick="setTaskStatus('${t.id}','em_atendimento')">Atendimento</button><button onclick="setTaskStatus('${t.id}','concluida')">Concluir</button><button onclick="setTaskStatus('${t.id}','aguardando_parada')">Parada</button><button onclick="setTaskStatus('${t.id}','nao_concluida')">Não concluída</button></div><div class="row" style="margin-top:8px"><button class="success" onclick="setMaterialStatus('${t.id}','material_separado')">Material separado</button><button class="warn" onclick="setMaterialStatus('${t.id}','nao_definido')">Preparar materiais</button><button class="danger" onclick="setMaterialStatus('${t.id}','aguardando_material')">Aguardando material</button><button onclick="setMaterialStatus('${t.id}','sem_material')">Sem material</button></div></div>`).join("") || `<div class="small">Nenhuma pendência.</div>`; }
+function renderMaterials(){ $("materialsList").innerHTML=sortByNome(state.materiais).map(m=>`<div class="item"><div class="between"><div><strong>${esc(m.nome)}</strong><div class="small">${esc(m.categoria||"-")} • ${esc(m.unidade||"un")}</div></div></div></div>`).join("") || `<div class="small">Nenhum material cadastrado.</div>`; }
+function renderUsers(){ $("userList").innerHTML=state.users.map(u=>`<div class="item"><div class="between"><div><strong>${esc(u.name||"-")}</strong><div class="small">${esc(u.email||"-")} • ${esc(u.role||"-")}</div></div><span class="pill">${u.active===true?"Ativo":"Inativo"}</span></div></div>`).join("") || `<div class="small">Nenhum usuário.</div>`; }
+function renderHistory(){
+  $("historyList").innerHTML = state.history.map(h=>{
+    const dt = new Date(h.createdAt?.toDate ? h.createdAt.toDate() : h.createdAt || Date.now()).toLocaleString("pt-BR");
+    const reserved = new Set(["id","title","type","userUid","userName","createdAt"]);
+    const extra = Object.entries(h).filter(([k,v]) => !reserved.has(k) && v !== undefined && v !== null && v !== "");
+    return `<div class="item">
+      <strong>${esc(h.title||h.type||"Registro")}</strong>
+      <div class="small">Tipo: ${esc(h.type||"-")}</div>
+      <div class="small">Usuário: ${esc(h.userName||"-")}</div>
+      <div class="small">UID: ${esc(h.userUid||"-")}</div>
+      <div class="small">Data: ${dt}</div>
+      ${extra.length ? `<div class="item" style="margin-top:10px"><div class="small" style="margin-bottom:6px"><strong>Detalhes do registro</strong></div>${extra.map(([k,v])=>`<div class="small"><strong>${esc(k)}:</strong> ${esc(typeof v === "object" ? JSON.stringify(v) : String(v))}</div>`).join("")}</div>` : `<div class="small" style="margin-top:8px">Sem detalhes adicionais gravados neste registro.</div>`}
+    </div>`;
+  }).join("") || `<div class="small">Sem histórico.</div>`;
+}
+
+function parseCsvLine(line, sep){ const out=[]; let cur="",q=false; for(let i=0;i<line.length;i++){ const ch=line[i]; if(ch === '"'){ if(q && line[i+1] === '"'){ cur+='"'; i++; } else q=!q; } else if(ch===sep && !q){ out.push(cur.trim()); cur=""; } else cur+=ch; } out.push(cur.trim()); return out.map(v=>v.replace(/^"|"$/g,"").trim()); }
+function parseMaterialsCsv(text){ const normalized=String(text||"").replace(/\r/g,"").trim(); if(!normalized) throw new Error("CSV vazio."); const lines=normalized.split("\n").filter(x=>x.trim()); const sep=(lines[0].split(";").length > lines[0].split(",").length)?";":","; const headers=parseCsvLine(lines[0],sep).map(h=>h.toLowerCase()); const idxNome=headers.indexOf("nome"), idxCategoria=headers.indexOf("categoria"), idxUnidade=headers.indexOf("unidade"); if(idxNome===-1) throw new Error("Cabeçalho obrigatório ausente: nome"); const rows=[], invalid=[]; for(let i=1;i<lines.length;i++){ const cols=parseCsvLine(lines[i],sep); const nome=(cols[idxNome]||"").trim(), categoria=idxCategoria>=0?(cols[idxCategoria]||"").trim():"", unidade=idxUnidade>=0?(cols[idxUnidade]||"").trim():"un"; if(!nome){ invalid.push({linha:i+1,motivo:"nome vazio"}); continue; } rows.push({nome,categoria,unidade:unidade||"un"}); } return {rows,invalid}; }
+function renderMaterialCsvPreview(){ $("materialsCsvPreview").innerHTML=state.materialCsvPreview.length ? state.materialCsvPreview.map(r=>`<div class="item"><strong>${esc(r.nome)}</strong><div class="small">${esc(r.categoria||"-")} • ${esc(r.unidade||"un")}</div></div>`).join("") : `<div class="small">Nenhuma prévia carregada.</div>`; }
+
+window.sendTaskWA=function(id){ const t=state.tasks.find(x=>x.id===id); if(!t) return; wa(`Pendência\nTítulo: ${t.title||"-"}\nSetor: ${t.setor||"-"}\nÁrea: ${t.area||"-"}\nMáquina: ${t.machine||"-"}\nCriticidade: ${t.criticidade||"-"}\nStatus: ${statusLabel(t.status||"aberta")}\nMaterial: ${materialStatusLabel(t.materialStatus||"nao_definido")}\nEsforço: ${effortLabel(t.esforco||"leve")}\nPreparação: ${toNum(t.horasPreparacao).toFixed(1)}h\nExecução: ${toNum(t.horasExecucao).toFixed(1)}h\nQtd manutentores: ${t.qtdManutentores||1}`); };
+window.setTaskStatus=async function(id,status){ try{ const task=state.tasks.find(t=>t.id===id); await db.collection("tasks").doc(id).update({status,statusUpdatedByUid: state.user.uid,statusUpdatedByName: state.profile?.name || state.user.email,updatedAt: firebase.firestore.FieldValue.serverTimestamp()}); await logHistory("task_status", `Status: ${task?.title || id} -> ${statusLabel(status)}`, {taskId:id,taskTitle:task?.title || "",status,statusLabel:statusLabel(status),statusAnterior:task?.status || ""}); }catch(e){ showFatal("Falha ao atualizar status: "+(e.message||e)); } };
+window.setMaterialStatus=async function(id,materialStatus){ try{ const task=state.tasks.find(t=>t.id===id); const payload={materialStatus,updatedAt: firebase.firestore.FieldValue.serverTimestamp()}; if(materialStatus==="aguardando_material") payload.status="aguardando_material"; await db.collection("tasks").doc(id).update(payload); await logHistory("material_status", `Material: ${task?.title || id} -> ${materialStatusLabel(materialStatus)}`, {taskId:id,taskTitle:task?.title || "",materialStatus,materialStatusLabel:materialStatusLabel(materialStatus),materialStatusAnterior:task?.materialStatus || ""}); }catch(e){ showFatal("Falha ao atualizar material: "+(e.message||e)); } };
+
+$("btnAddTaskMaterial").onclick=()=>{ try{ const materialId=$("taskMaterialSelect").value; must(materialId,"Selecione um material."); const quantidade=toNum($("taskMaterialQty").value); must(quantidade>0,"Informe quantidade válida."); const material=state.materiais.find(x=>x.id===materialId); must(material,"Material não encontrado."); state.taskMaterialsDraft.push({materialId,nome:material.nome,quantidade,unidade:material.unidade||"un"}); renderTaskMaterialDraft(); }catch(e){ showFatal(e.message||String(e)); } };
+$("btnClearTaskMaterials").onclick=()=>{ state.taskMaterialsDraft=[]; renderTaskMaterialDraft(); };
+$("btnSaveTask").onclick=async()=>{ try{ const title=$("taskTitle").value.trim(), setorId=$("taskSetor").value, areaId=$("taskArea").value, machine=$("taskMachine").value.trim(); must(title,"Informe o título."); must(setorId,"Selecione o setor."); must(areaId,"Selecione a área."); const setor=state.setores.find(s=>s.id===setorId)?.nome||"", area=state.areas.find(a=>a.id===areaId)?.nome||""; await db.collection("tasks").add({title,setorId,setor,areaId,area,machine,criticidade:$("taskCriticality").value,status:$("taskStatus").value,materialStatus:$("taskMaterialStatus").value,esforco:$("taskEffort").value,horasPreparacao:toNum($("taskPrepHours").value),horasExecucao:toNum($("taskExecHours").value),qtdManutentores:Math.max(1, Math.floor(toNum($("taskTechsRequired").value)||1)),materiais:state.taskMaterialsDraft.slice(),note:$("taskNote").value.trim(),createdByUid: state.user.uid,createdByName: state.profile?.name || state.user.email,createdAt: firebase.firestore.FieldValue.serverTimestamp(),updatedAt: firebase.firestore.FieldValue.serverTimestamp()}); await logHistory("task_create", `Pendência criada: ${title}`, {titleTask:title,setorId,areaId,machine,criticidade:$("taskCriticality").value,status:$("taskStatus").value,materialStatus:$("taskMaterialStatus").value,esforco:$("taskEffort").value,horasPreparacao:toNum($("taskPrepHours").value),horasExecucao:toNum($("taskExecHours").value),qtdManutentores:Math.max(1, Math.floor(toNum($("taskTechsRequired").value)||1)),note:$("taskNote").value.trim(),materiais:state.taskMaterialsDraft.slice()}); ["taskTitle","taskMachine","taskNote"].forEach(id=>$(id).value=""); $("taskPrepHours").value="0"; $("taskExecHours").value="1"; $("taskTechsRequired").value="1"; state.taskMaterialsDraft=[]; renderTaskMaterialDraft(); }catch(e){ showFatal("Falha ao salvar pendência: "+(e.message||e)); } };
+$("btnSaveMaterial").onclick=async()=>{ try{ must(anyGestor(),"Somente gestores podem cadastrar materiais."); const nome=$("materialName").value.trim(), categoria=$("materialCategory").value.trim(), unidade=$("materialUnit").value.trim()||"un"; must(nome,"Informe o nome do material."); await db.collection("materiais").add({nome,categoria,unidade,ativo:true,createdAt: firebase.firestore.FieldValue.serverTimestamp()}); $("materialName").value=""; $("materialCategory").value=""; $("materialUnit").value="un"; await logHistory("material_create", `Material criado: ${nome}`, {nome,categoria,unidade}); }catch(e){ showFatal("Falha ao salvar material: "+(e.message||e)); } };
+$("btnDownloadMaterialCsvModel").onclick=()=>{ const csv="nome,categoria,unidade\nRolamento 6205,Rolamentos,un\nParafuso M10,Fixadores,un\n"; const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}); const url=URL.createObjectURL(blob); const a=document.createElement("a"); a.href=url; a.download="modelo_materiais.csv"; a.click(); URL.revokeObjectURL(url); };
+$("btnPreviewMaterialCsv").onclick=async()=>{ try{ must(anyGestor(),"Somente gestores podem importar materiais."); const file=$("materialsCsvFile").files[0]; must(file,"Selecione um arquivo CSV."); const parsed=parseMaterialsCsv(await file.text()); state.materialCsvPreview=parsed.rows; renderMaterialCsvPreview(); setMsg("materialsCsvMsg",`Prévia carregada: ${parsed.rows.length} linhas válidas`+(parsed.invalid.length?` • ${parsed.invalid.length} inválidas`:""),true); if(parsed.invalid.length) $("materialsCsvPreview").insertAdjacentHTML("beforeend", parsed.invalid.map(x=>`<div class="error">Linha ${x.linha}: ${esc(x.motivo)}</div>`).join("")); }catch(e){ setMsg("materialsCsvMsg",e.message||String(e)); } };
+$("btnImportMaterialCsv").onclick=async()=>{ try{ must(anyGestor(),"Somente gestores podem importar materiais."); if(!state.materialCsvPreview.length){ const file=$("materialsCsvFile").files[0]; must(file,"Selecione um arquivo CSV."); state.materialCsvPreview=parseMaterialsCsv(await file.text()).rows; } const existing=new Set(state.materiais.map(m=>String(m.nome||"").trim().toLowerCase())); let imported=0, skipped=0; for(const row of state.materialCsvPreview){ const key=String(row.nome||"").trim().toLowerCase(); if(existing.has(key)){ skipped++; continue; } await db.collection("materiais").add({nome:row.nome,categoria:row.categoria||"",unidade:row.unidade||"un",ativo:true,createdAt: firebase.firestore.FieldValue.serverTimestamp()}); existing.add(key); imported++; } setMsg("materialsCsvMsg",`Importação concluída. Importados: ${imported}. Ignorados por duplicidade: ${skipped}.`,true); await logHistory("material_csv_import", `Importação CSV materiais: ${imported}`, {importados:imported,ignorados:skipped}); state.materialCsvPreview=[]; renderMaterialCsvPreview(); $("materialsCsvFile").value=""; }catch(e){ setMsg("materialsCsvMsg",e.message||String(e)); } };
+$("btnCreateUser").onclick=async()=>{ try{ must(isGlobal(),"Somente gestor global cria usuário."); const name=$("newUserName").value.trim(), email=$("newUserEmail").value.trim(), pass=$("newUserPass").value, role=$("newUserRole").value, setorPrincipalId=$("newUserSetor").value, areaPrincipalId=$("newUserArea").value; must(name,"Informe o nome."); must(email,"Informe o email."); must(pass.length>=6,"Senha mínima: 6 caracteres."); const cred=await secondaryAuth.createUserWithEmailAndPassword(email,pass); await db.collection("users").doc(cred.user.uid).set({uid:cred.user.uid,name,email,role,setorPrincipalId,areaPrincipalId,active:true,createdAt: firebase.firestore.FieldValue.serverTimestamp()},{merge:true}); await secondaryAuth.signOut(); setMsg("createUserMsg","Usuário criado.",true); await logHistory("user_create", `Usuário criado: ${name}`, {name,email,role,setorPrincipalId,areaPrincipalId}); }catch(e){ setMsg("createUserMsg",e.message||String(e)); } };
+$("btnSaveSetor").onclick=async()=>{ try{ must(isGlobal(),"Somente gestor global altera estrutura."); const nome=$("newSetorNome").value.trim(); must(nome,"Informe o setor."); await db.collection("setores").add({nome,createdAt: firebase.firestore.FieldValue.serverTimestamp()}); $("newSetorNome").value=""; await logHistory("setor_create", `Setor criado: ${nome}`, {nome}); }catch(e){ showFatal("Falha ao salvar setor: "+(e.message||e)); } };
+$("btnSaveArea").onclick=async()=>{ try{ must(isGlobal(),"Somente gestor global altera estrutura."); const setorId=$("newAreaSetor").value, nome=$("newAreaNome").value.trim(); must(setorId,"Selecione o setor."); must(nome,"Informe a área."); await db.collection("areas").add({nome,setorId,createdAt: firebase.firestore.FieldValue.serverTimestamp()}); $("newAreaNome").value=""; await logHistory("area_create", `Área criada: ${nome}`, {nome,setorId}); }catch(e){ showFatal("Falha ao salvar área: "+(e.message||e)); } };
+$("btnSeedBase").onclick=async()=>{ try{ must(isGlobal(),"Somente gestor global."); const existing=await db.collection("setores").limit(1).get(); if(!existing.empty) return; const s1=await db.collection("setores").add({nome:"UPGR",createdAt: firebase.firestore.FieldValue.serverTimestamp()}); const s2=await db.collection("setores").add({nome:"UPA",createdAt: firebase.firestore.FieldValue.serverTimestamp()}); for(const [setorId,nome] of [[s1.id,"Confecção"],[s1.id,"Cortadeiras"],[s1.id,"Frisos"],[s1.id,"Vulcanização"],[s2.id,"Confecção"],[s2.id,"Vulcanização"]]) await db.collection("areas").add({setorId,nome,createdAt: firebase.firestore.FieldValue.serverTimestamp()}); await logHistory("seed_base","Base inicial criada",{setores:["UPGR","UPA"]}); }catch(e){ showFatal("Falha ao inserir base: "+(e.message||e)); } };
+
+function makeReviewTask(date,user){ return {planTaskId:`review_${user.id}_${date}`,taskId:null,title:"Revisão leve automática",type:"revisao",criticidade:"rotina",effort:"revisao",status:"aberta",materialStatus:"sem_material",horasPreparacao:0,horasExecucao:3.5,prepForThisTech:0,execForThisTech:3.5,qtdManutentores:1,machine:"Revisão de máquinas",note:"Pendência automática do sistema",materiais:[]}; }
+function buildWeekPlan(startMonday,setorId,areaId){
+  const days=weekDates(startMonday);
+  const techs=state.users.filter(u=>u.active===true && u.areaPrincipalId===areaId && (u.role==="manutentor" || u.role==="gestor_area" || u.role==="gestor_global"));
+  const areaTasks=state.tasks.filter(t=>t.setorId===setorId && t.areaId===areaId && t.status!=="concluida" && t.status!=="aguardando_parada" && t.materialStatus!=="aguardando_material").sort((a,b)=>taskPriorityValue(b)-taskPriorityValue(a));
+  const plan={weekStart:startMonday,setorId,areaId,days:{}};
+  days.forEach(d=>{ plan.days[d]={date:d,published:false,assignments:{},pendingWarnings:[],materials:{}}; techs.forEach(u=>plan.days[d].assignments[u.id]={userId:u.id,userName:u.name||u.email,tasks:[],hours:0,effort:0,heavyCount:0}); });
+  techs.forEach(u=>{ [days[0],days[1],days[2],days[3],days[4]].slice(0,2).forEach(d=>{ const slot=plan.days[d].assignments[u.id]; const review=makeReviewTask(d,u); slot.tasks.push(review); slot.hours+=3.5; }); });
+  for(const task of areaTasks){
+    const need=Math.max(1, Math.floor(toNum(task.qtdManutentores)||1)); let assigned=false;
+    for(const d of days){
+      const candidates=techs.map(u=>plan.days[d].assignments[u.id]).sort((a,b)=>(a.hours+a.effort*0.5)-(b.hours+b.effort*0.5));
+      const valid=[];
+      for(const c of candidates){
+        const addHours=toNum(task.horasExecucao)+(valid.length===0?toNum(task.horasPreparacao):0);
+        if(c.hours+addHours<=8 && !(task.esforco==="pesado" && c.heavyCount>=1)){ valid.push(c); }
+        if(valid.length===need) break;
+      }
+      if(valid.length===need){
+        valid.forEach((slot,idx)=>{
+          slot.tasks.push({planTaskId:`${task.id}_${d}_${slot.userId}`,taskId:task.id,title:task.title,type:"task",criticidade:task.criticidade,effort:task.esforco,status:task.status,materialStatus:task.materialStatus,horasPreparacao:toNum(task.horasPreparacao),horasExecucao:toNum(task.horasExecucao),prepForThisTech:idx===0?toNum(task.horasPreparacao):0,execForThisTech:toNum(task.horasExecucao),qtdManutentores:need,machine:task.machine||"",note:task.note||"",materiais:task.materiais||[]});
+          slot.hours += toNum(task.horasExecucao)+(idx===0?toNum(task.horasPreparacao):0);
+          slot.effort += effortValue(task.esforco);
+          if(task.esforco==="pesado") slot.heavyCount += 1;
+          (task.materiais||[]).forEach(m=>{ const key=m.materialId||m.nome; if(!plan.days[d].materials[key]) plan.days[d].materials[key]={nome:m.nome,quantidade:0,unidade:m.unidade||"un"}; plan.days[d].materials[key].quantidade += toNum(m.quantidade); });
+        });
+        assigned=true; break;
+      }
+    }
+    if(!assigned && days[0]) plan.days[days[0]].pendingWarnings.push(`Sem capacidade semanal para "${task.title}"`);
+  }
+  days.forEach(d=>Object.values(plan.days[d].assignments).forEach(a=>a.prepareList=(a.tasks||[]).filter(t=>t.type==="task" && t.materialStatus!=="material_separado" && t.materialStatus!=="sem_material" && (t.materiais||[]).length)));
+  return plan;
+}
+function renderWeek(plan){
+  state.currentWeekPlan=plan;
+  const dayKeys=Object.keys(plan.days).sort();
+  $("publishDay").innerHTML=dayKeys.map(d=>`<option value="${d}">${weekdayName(d)} - ${d}</option>`).join("");
+  const warnings=dayKeys.reduce((s,d)=>s+(plan.days[d].pendingWarnings||[]).length,0);
+  $("weekSummary").innerHTML=`<div class="ok">Semana gerada. Revisões automáticas inseridas duas vezes por manutentor.</div>`+(warnings?`<div class="error">Avisos pendentes: ${warnings}</div>`:"");
+  $("weekBoard").innerHTML=dayKeys.map(d=>{
+    const day=plan.days[d];
+    const cards=Object.values(day.assignments).map(a=>`<div class="item"><strong>${esc(a.userName)}</strong><div class="small">${a.hours.toFixed(1)}h / 8h</div><div class="bar"><div class="fill-hours" style="width:${Math.min(100,(a.hours/8)*100)}%"></div></div><div class="scale"><span>0h</span><span>8h</span></div><div class="small">Esforço ${a.effort.toFixed(1)} / 5</div><div class="bar"><div class="fill-effort" style="width:${Math.min(100,(a.effort/5)*100)}%"></div></div><div class="scale"><span>0</span><span>5</span></div>${(a.tasks||[]).map(t=>`<div class="item"><div class="between"><div><strong>${esc(t.title)}</strong><div class="small">${esc(t.machine||"-")} • ${esc(t.criticidade||"-")} • ${esc(effortLabel(t.effort))}</div><div class="small">Prep ${t.prepForThisTech.toFixed(1)}h • Exec ${t.execForThisTech.toFixed(1)}h</div></div><div class="row"><span class="pill e-${t.effort}">${esc(effortLabel(t.effort))}</span><span class="pill m-${t.materialStatus}">${esc(materialStatusLabel(t.materialStatus))}</span></div></div></div>`).join("") || `<div class="small">Sem tarefas.</div>`}</div>`).join("");
+    const prep=uniqueBy(Object.values(day.assignments).flatMap(a=>a.prepareList||[]), x=>x.planTaskId).map(t=>`<div class="item"><strong>${esc(t.title)}</strong><div class="small">${(t.materiais||[]).map(m=>`${m.nome} (${m.quantidade} ${m.unidade||"un"})`).join(", ")}</div></div>`).join("") || `<div class="small">Sem preparo pendente.</div>`;
+    return `<div class="card weekcol"><div class="between"><h4>${weekdayName(d)} - ${d}</h4><span class="pill">${day.published?"Publicado":"Não publicado"}</span></div>${day.pendingWarnings.map(w=>`<div class="error">${esc(w)}</div>`).join("")}${cards}<div class="item"><strong>Preparar materiais</strong>${prep}</div><div class="item"><strong>Materiais do dia</strong>${Object.values(day.materials||{}).map(m=>`<div class="small">${m.nome} - ${m.quantidade} ${m.unidade||"un"}</div>`).join("") || `<div class="small">Sem materiais.</div>`}</div></div>`;
+  }).join("");
+}
+function getPublishedDayForUser(dateStr,userId){
+  const plan=state.currentWeekPlan; if(!plan || !plan.days?.[dateStr]) return null;
+  const day=plan.days[dateStr]; if(!day.published && !anyGestor()) return null;
+  return day.assignments?.[userId] || null;
+}
+function renderMyDay(dateStr){
+  const target = state.user.id || state.user.uid;
+  let assignment=getPublishedDayForUser(dateStr,target), label=state.profile?.name||state.user?.email||"";
+  if(anyGestor() && !assignment){
+    const day=state.currentWeekPlan?.days?.[dateStr]; if(day){ const first=Object.values(day.assignments||{})[0]; if(first){ assignment=first; label=first.userName+" (visualização)"; } }
+  }
+  state.currentMyDay={date:dateStr,assignment};
+  $("myDayHeader").innerHTML=assignment?`<div class="ok">${esc(label)} • ${weekdayName(dateStr)} - ${dateStr}</div>`:`<div class="error">Nenhuma programação publicada para este dia.</div>`;
+  $("myDayList").innerHTML=assignment?`<div class="item"><div class="small">${assignment.hours.toFixed(1)}h / 8h</div><div class="bar"><div class="fill-hours" style="width:${Math.min(100,(assignment.hours/8)*100)}%"></div></div><div class="scale"><span>0h</span><span>8h</span></div><div class="small">Esforço ${assignment.effort.toFixed(1)} / 5</div><div class="bar"><div class="fill-effort" style="width:${Math.min(100,(assignment.effort/5)*100)}%"></div></div><div class="scale"><span>0</span><span>5</span></div></div>${(assignment.tasks||[]).map(t=>`<div class="item"><div class="between"><div><strong>${esc(t.title)}</strong><div class="small">${esc(t.machine||"-")} • ${esc(effortLabel(t.effort))}</div><div class="small">Prep ${t.prepForThisTech.toFixed(1)}h • Exec ${t.execForThisTech.toFixed(1)}h</div><div class="small">${(t.materiais||[]).map(m=>`${m.nome} (${m.quantidade} ${m.unidade||"un"})`).join(", ") || "Sem materiais."}</div></div><div class="row"><span class="pill status-${t.status||"aberta"}">${esc(statusLabel(t.status))}</span><span class="pill m-${t.materialStatus}">${esc(materialStatusLabel(t.materialStatus))}</span></div></div>${t.taskId?`<div class="row" style="margin-top:8px"><button onclick="setTaskStatus('${t.taskId}','aberta')">Aberta</button><button onclick="setTaskStatus('${t.taskId}','em_atendimento')">Atendimento</button><button onclick="setTaskStatus('${t.taskId}','concluida')">Concluir</button><button onclick="setTaskStatus('${t.taskId}','nao_concluida')">Não concluída</button></div>`:`<div class="small" style="margin-top:8px">Atividade automática do sistema.</div>`}</div>`).join("")}`:`<div class="small">Sem tarefas para exibir.</div>`;
+}
+
+$("btnProgramWeek").onclick=async()=>{ try{ must(anyGestor(),"Somente gestores programam a semana."); const setorId=$("weekSetor").value, areaId=$("weekArea").value, monday=mondayOf($("weekStart").value || mondayOf(new Date().toISOString().slice(0,10))); must(setorId,"Selecione o setor."); must(areaId,"Selecione a área."); const plan=buildWeekPlan(monday,setorId,areaId); await db.collection("week_plans").doc(`${monday}_${setorId}_${areaId}`).set(plan,{merge:true}); await logHistory("week_program", `Semana programada: ${monday}`, {weekStart:monday,setorId,areaId,resumo:`Semana criada com ${Object.keys(plan.days||{}).length} dias planejados`}); renderWeek(plan); }catch(e){ showFatal("Falha ao programar semana: "+(e.message||e)); } };
+$("btnLoadWeek").onclick=async()=>{ try{ const setorId=$("weekSetor").value, areaId=$("weekArea").value, monday=mondayOf($("weekStart").value || mondayOf(new Date().toISOString().slice(0,10))); must(setorId,"Selecione o setor."); must(areaId,"Selecione a área."); const snap=await db.collection("week_plans").doc(`${monday}_${setorId}_${areaId}`).get(); if(!snap.exists) throw new Error("Semana não encontrada."); renderWeek(snap.data()); }catch(e){ showFatal("Falha ao carregar semana: "+(e.message||e)); } };
+$("btnRescheduleReviews").onclick=async()=>{ try{ must(anyGestor(),"Somente gestores."); if(!state.currentWeekPlan) throw new Error("Nenhuma semana carregada."); const monday=state.currentWeekPlan.weekStart; const plan=buildWeekPlan(monday,state.currentWeekPlan.setorId,state.currentWeekPlan.areaId); await db.collection("week_plans").doc(`${monday}_${plan.setorId}_${plan.areaId}`).set(plan,{merge:true}); await logHistory("week_reviews_reschedule", `Revisões recalculadas: ${monday}`, {weekStart:monday,setorId:state.currentWeekPlan.setorId,areaId:state.currentWeekPlan.areaId}); renderWeek(plan); }catch(e){ showFatal("Falha ao recalcular revisões: "+(e.message||e)); } };
+$("btnPublishDay").onclick=async()=>{ try{ must(anyGestor(),"Somente gestores publicam o dia."); const dateStr=$("publishDay").value; must(dateStr,"Selecione o dia."); if(!state.currentWeekPlan?.days?.[dateStr]) throw new Error("Dia não encontrado na semana."); state.currentWeekPlan.days[dateStr].published=true; const id=`${state.currentWeekPlan.weekStart}_${state.currentWeekPlan.setorId}_${state.currentWeekPlan.areaId}`; await db.collection("week_plans").doc(id).set(state.currentWeekPlan,{merge:true}); await logHistory("day_publish", `Dia publicado: ${dateStr}`, {date:dateStr,weekStart:state.currentWeekPlan.weekStart,setorId:state.currentWeekPlan.setorId,areaId:state.currentWeekPlan.areaId}); renderWeek(state.currentWeekPlan); renderMyDay(dateStr); }catch(e){ showFatal("Falha ao publicar dia: "+(e.message||e)); } };
+$("btnLoadMyDay").onclick=()=>renderMyDay($("myDayDate").value || new Date().toISOString().slice(0,10));
+$("btnSendMyDayWA").onclick=()=>{ const x=state.currentMyDay; if(!x?.assignment) return wa("Nenhuma programação publicada para este dia."); const text=[`Minha programação - ${x.date}`,...x.assignment.tasks.map(t=>`- ${t.title} | ${effortLabel(t.effort)} | prep ${t.prepForThisTech.toFixed(1)}h | exec ${t.execForThisTech.toFixed(1)}h | material ${materialStatusLabel(t.materialStatus)}`)].join("\n"); wa(text); };
+$("btnSendDayWA").onclick=()=>{ if(!state.currentWeekPlan) return wa("Nenhuma semana carregada."); const dateStr=$("publishDay").value || Object.keys(state.currentWeekPlan.days||{})[0]; const day=state.currentWeekPlan.days?.[dateStr]; if(!day) return wa("Dia não encontrado."); const text=[`Programação do dia ${dateStr}`,...Object.values(day.assignments||{}).map(a=>`${a.userName}\n` + (a.tasks||[]).map(t=>`- ${t.title} | ${effortLabel(t.effort)} | prep ${t.prepForThisTech.toFixed(1)}h | exec ${t.execForThisTech.toFixed(1)}h`).join("\n"))].join("\n\n"); wa(text); };
+$("btnSendWeekWA").onclick=()=>{ if(!state.currentWeekPlan) return wa("Nenhuma semana carregada."); const text=[`Programação da semana ${state.currentWeekPlan.weekStart}`]; Object.keys(state.currentWeekPlan.days||{}).sort().forEach(d=>{ const day=state.currentWeekPlan.days[d]; text.push(`\n${weekdayName(d)} - ${d}`); Object.values(day.assignments||{}).forEach(a=>text.push(`${a.userName}: ${(a.tasks||[]).map(t=>t.title).join(", ") || "Sem tarefas"}`)); }); wa(text.join("\n")); };
+$("btnSendSummaryWA").onclick=()=>{ const total=state.tasks.length, abertas=state.tasks.filter(t=>t.status==="aberta").length, concl=state.tasks.filter(t=>t.status==="concluida").length; wa(`Resumo Prometeon\nTotal de pendências: ${total}\nAbertas: ${abertas}\nConcluídas: ${concl}`); };
+
+async function bindData(){
+  if(dataBound) return; dataBound=true;
+  db.collection("setores").onSnapshot(s=>{ state.setores=s.docs.map(d=>({id:d.id,...d.data()})); fill($("taskSetor"),sortByNome(state.setores),"Selecione setor"); fill($("newUserSetor"),sortByNome(state.setores),"Selecione setor"); fill($("newAreaSetor"),sortByNome(state.setores),"Selecione setor"); fill($("weekSetor"),sortByNome(state.setores),"Selecione setor"); }, e=>showFatal("Falha em setores: "+e.message));
+  db.collection("areas").onSnapshot(s=>{ state.areas=s.docs.map(d=>({id:d.id,...d.data()})); }, e=>showFatal("Falha em áreas: "+e.message));
+  db.collection("materiais").onSnapshot(s=>{ state.materiais=s.docs.map(d=>({id:d.id,...d.data()})); fill($("taskMaterialSelect"),sortByNome(state.materiais),"Selecione material"); renderMaterials(); }, e=>showFatal("Falha em materiais: "+e.message));
+  db.collection("tasks").orderBy("createdAt","desc").onSnapshot(s=>{ state.tasks=s.docs.map(d=>({id:d.id,...d.data()})); renderTasks(); renderDashboard(); }, e=>showFatal("Falha em tasks: "+e.message));
+  db.collection("users").onSnapshot(s=>{ state.users=s.docs.map(d=>({id:d.id,...d.data()})); renderUsers(); }, e=>showFatal("Falha em users: "+e.message));
+  db.collection("history").orderBy("createdAt","desc").limit(100).onSnapshot(s=>{ state.history=s.docs.map(d=>({id:d.id,...d.data()})); renderHistory(); }, e=>showFatal("Falha em history: "+e.message));
+  db.collection("week_plans").orderBy("weekStart","desc").limit(20).onSnapshot(s=>{ state.weekPlans=s.docs.map(d=>({id:d.id,...d.data()})); }, e=>showFatal("Falha em week_plans: "+e.message));
+}
+$("taskSetor").onchange=()=>fill($("taskArea"),state.areas.filter(a=>a.setorId === $("taskSetor").value),"Selecione área");
+$("newUserSetor").onchange=()=>fill($("newUserArea"),state.areas.filter(a=>a.setorId === $("newUserSetor").value),"Selecione área");
+$("weekSetor").onchange=()=>fill($("weekArea"),state.areas.filter(a=>a.setorId === $("weekSetor").value),"Selecione área");
+
+async function startFirebase(){
+  const cfg=getConfig(); if(!cfg){ showSetup(); return; }
+  try{
+    if(!firebase.apps.length){ firebase.initializeApp(cfg); firebase.initializeApp(cfg,"secondary"); }
+    auth=firebase.auth(); db=firebase.firestore(); secondaryAuth=firebase.app("secondary").auth(); firebaseReady=true;
+    auth.onAuthStateChanged(async user=>{ try{ if(!user){ state.user=null; state.profile=null; showAuth(true); return; } state.user=user; state.profile=await ensureUserProfile(user); showApp(); mountSectionsInline(); renderTop(); renderDashboard(); renderTaskMaterialDraft(); renderMaterialCsvPreview(); if(!$("weekStart").value) $("weekStart").value=mondayOf(new Date().toISOString().slice(0,10)); if(!$("myDayDate").value) $("myDayDate").value=new Date().toISOString().slice(0,10); bindData(); }catch(e){ showFatal("Falha no fluxo de autenticação: "+(e.message||e)); } });
+    showAuth(true);
+  }catch(e){ showFatal("Falha ao iniciar Firebase. Verifique a configuração. "+(e.message||e)); }
+}
+(function init(){ hideLoading(); const cfg=getConfig(); $("firebaseConfigInput").value=cfg?JSON.stringify(cfg,null,2):""; renderTaskMaterialDraft(); renderMaterialCsvPreview(); mountSectionsInline(); $("weekStart").value=mondayOf(new Date().toISOString().slice(0,10)); $("myDayDate").value=new Date().toISOString().slice(0,10); startFirebase(); })();
+</script>
+</body>
+</html>
